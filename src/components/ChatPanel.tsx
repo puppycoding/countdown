@@ -2,12 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Send, X } from 'lucide-react';
 import { ChatMessage, Language } from '../types/game';
 import { t } from '../i18n/translations';
+import { useTypingIndicator } from './useTypingIndicator';
 
 interface ChatPanelProps {
   lang: Language;
   selfToken: string;
   messages: ChatMessage[];
   onSendMessage: (text: string) => void;
+  onTypingChange?: (typing: boolean) => void;
   onClose: () => void;
 }
 
@@ -18,10 +20,12 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   selfToken,
   messages,
   onSendMessage,
+  onTypingChange,
   onClose,
 }) => {
   const [input, setInput] = useState('');
   const listEndRef = useRef<HTMLDivElement | null>(null);
+  useTypingIndicator(input, onTypingChange);
 
   useEffect(() => {
     listEndRef.current?.scrollIntoView({ behavior: 'smooth' });

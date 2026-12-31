@@ -55,6 +55,7 @@ export interface PlayerState {
   fishingPhase: FishingPhase;
   speechBubble: string | null;
   speechExpiresAt: number;
+  isTyping?: boolean;
   isOnline: boolean;
   lastSeenAt: number;
 }
@@ -67,6 +68,7 @@ export interface ScreenProjectedPlayer {
   screenY: number;
   visible: boolean;
   speechBubble: string | null;
+  isTyping: boolean;
   emote: EmoteType;
   activity: ActivityType;
   marshmallowStage: MarshmallowStage;

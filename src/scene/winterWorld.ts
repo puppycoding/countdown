@@ -630,12 +630,17 @@ export class WinterWorldEngine {
     window.addEventListener('resize', this.handleResize);
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
+    window.addEventListener('blur', this.handleWindowBlur);
     this.renderer.domElement.addEventListener('pointerdown', this.handlePointerDown);
     this.renderer.domElement.addEventListener('pointermove', this.handlePointerMove);
     window.addEventListener('pointerup', this.handlePointerUp);
     window.addEventListener('pointercancel', this.handlePointerUp);
     this.renderer.domElement.addEventListener('wheel', this.handleWheel, { passive: true });
   }
+
+  private handleWindowBlur = (): void => {
+    this.keysPressed.clear();
+  };
 
   private handleResize = (): void => {
     if (this.disposed) return;
@@ -647,25 +652,85 @@ export class WinterWorldEngine {
   };
 
   private isTypingInInput(): boolean {
-    const el = document.activeElement;
+    const el = document.activeElement as HTMLElement | null;
     if (!el) return false;
     const tag = el.tagName.toLowerCase();
-    return tag === 'input' || tag === 'textarea' || (el as HTMLElement).isContentEditable;
+    if (tag === 'textarea' || el.isContentEditable) return true;
+    if (tag === 'input') {
+      const type = ((el as HTMLInputElement).type || 'text').toLowerCase();
+      return !['range', 'checkbox', 'radio', 'button', 'submit'].includes(type);
+    }
+    return false;
+  }
+
+  /**
+   * Maps physical key codes (KeyW/KeyA/KeyS/KeyD, Arrow keys) AND Thai/English characters
+   * so WASD walking works seamlessly whether the user's OS keyboard is set to Thai or English!
+   */
+  private normalizeMovementKey(e: KeyboardEvent): string | null {
+    switch (e.code) {
+      case 'KeyW':
+        return 'w';
+      case 'KeyA':
+        return 'a';
+      case 'KeyS':
+        return 's';
+      case 'KeyD':
+        return 'd';
+      case 'KeyQ':
+        return 'q';
+      case 'KeyE':
+        return 'e';
+      case 'ArrowUp':
+        return 'arrowup';
+      case 'ArrowDown':
+        return 'arrowdown';
+      case 'ArrowLeft':
+        return 'arrowleft';
+      case 'ArrowRight':
+        return 'arrowright';
+    }
+
+    const k = e.key.toLowerCase();
+    const thaiMap: Record<string, string> = {
+      'ไ': 'w',
+      '"': 'w',
+      'ฟ': 'a',
+      'ฤ': 'a',
+      'ห': 's',
+      'ฆ': 's',
+      'ก': 'd',
+      'ฏ': 'd',
+      'ๆ': 'q',
+      'ำ': 'e',
+    };
+    const mapped = thaiMap[k] ?? k;
+    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'q', 'e'].includes(mapped)) {
+      return mapped;
+    }
+    return null;
   }
 
   private handleKeyDown = (e: KeyboardEvent): void => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (this.isTypingInInput()) return;
-    const k = e.key.toLowerCase();
-    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'q', 'e'].includes(k)) {
-      this.keysPressed.add(k);
-      if (!['q', 'e'].includes(k)) {
+    const mapped = this.normalizeMovementKey(e);
+    if (mapped) {
+      if (mapped.startsWith('arrow')) {
+        e.preventDefault();
+      }
+      this.keysPressed.add(mapped);
+      if (!['q', 'e'].includes(mapped)) {
         this.clickTarget = null;
       }
     }
   };
 
   private handleKeyUp = (e: KeyboardEvent): void => {
-    this.keysPressed.delete(e.key.toLowerCase());
+    const mapped = this.normalizeMovementKey(e);
+    if (mapped) {
+      this.keysPressed.delete(mapped);
+    }
   };
 
   private handleWheel = (e: WheelEvent): void => {
@@ -686,6 +751,11 @@ export class WinterWorldEngine {
     if (!this.selfRig || !this.selfState) return;
     if (e.target !== this.renderer.domElement) return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
+
+    // Blur any previously focused input when clicking onto the 3D game world
+    if (this.isTypingInInput()) {
+      (document.activeElement as HTMLElement | null)?.blur?.();
+    }
 
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -1026,6 +1096,7 @@ export class WinterWorldEngine {
         screenY,
         visible,
         speechBubble: activeBubble,
+        isTyping: Boolean(st.isTyping),
         emote: st.emote,
         activity: st.activity,
         marshmallowStage: st.marshmallowStage,
@@ -1048,6 +1119,7 @@ export class WinterWorldEngine {
     window.removeEventListener('resize', this.handleResize);
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
+    window.removeEventListener('blur', this.handleWindowBlur);
     this.renderer.domElement.removeEventListener('pointerdown', this.handlePointerDown);
     this.renderer.domElement.removeEventListener('pointermove', this.handlePointerMove);
     window.removeEventListener('pointerup', this.handlePointerUp);

@@ -916,27 +916,44 @@ export const App: React.FC = () => {
     unlockAudioOnAction();
     if (!mpRef.current || !selfRef.current) return;
     soundEngine.playCharacterBoop(selfRef.current.character);
+    typingRef.current = false;
     const msg = await mpRef.current.sendSpeechBubble(text);
     if (msg) {
       setMessages((prev) => [...prev, msg]);
-      setSelfPlayer((prev) =>
-        prev
-          ? {
-              ...prev,
-              speechBubble: msg.content,
-              speechExpiresAt: Date.now() + 8500,
-            }
-          : null
-      );
+      updateAndSyncSelf((prev) => ({
+        ...prev,
+        speechBubble: msg.content,
+        speechExpiresAt: Date.now() + 8500,
+        isTyping: false,
+      }));
     }
   };
+
+  // Typing indicator above the sender's head, synced to both players
+  const typingRef = useRef(false);
+  const handleTypingChange = useCallback(
+    (typing: boolean) => {
+      if (typingRef.current === typing) return;
+      typingRef.current = typing;
+      updateAndSyncSelf((prev) => ({ ...prev, isTyping: typing }));
+    },
+    [updateAndSyncSelf]
+  );
 
   const handleSendChat = async (text: string) => {
     unlockAudioOnAction();
     if (!mpRef.current) return;
+    typingRef.current = false;
     const msg = await mpRef.current.sendChatMessage(text);
     if (msg) {
       setMessages((prev) => [...prev, msg]);
+      // Also pop the chat message above our own head (partner sees it too via sync)
+      updateAndSyncSelf((prev) => ({
+        ...prev,
+        speechBubble: msg.content.slice(0, 140),
+        speechExpiresAt: Date.now() + 8500,
+        isTyping: false,
+      }));
     }
   };
 
@@ -1213,6 +1230,7 @@ export const App: React.FC = () => {
             <SpeechBubbleModal
               lang={lang}
               onSendBubble={handleSendSpeechBubble}
+              onTypingChange={handleTypingChange}
               onClose={() => setActivePanel('none')}
             />
           )}
@@ -1223,6 +1241,7 @@ export const App: React.FC = () => {
               selfToken={selfPlayer.playerToken}
               messages={messages}
               onSendMessage={handleSendChat}
+              onTypingChange={handleTypingChange}
               onClose={() => setActivePanel('none')}
             />
           )}

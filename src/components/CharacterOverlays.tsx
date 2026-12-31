@@ -37,6 +37,19 @@ export const CharacterOverlays: React.FC<CharacterOverlaysProps> = ({
               </button>
             )}
 
+            {/* Typing indicator above the sender's head (visible to both players) */}
+            {ov.isTyping && !ov.speechBubble && (
+              <div className="relative rounded-2xl bg-white/90 text-slate-700 px-3 py-1.5 text-xs font-semibold shadow-lg border border-sky-200 animate-pop-in flex items-center gap-1.5">
+                <span>{lang === 'th' ? 'กำลังพิมพ์' : 'typing'}</span>
+                <span className="flex gap-0.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-pink-400 animate-bounce [animation-delay:0ms]" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-bounce [animation-delay:150ms]" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-bounce [animation-delay:300ms]" />
+                </span>
+                <span className="absolute left-1/2 -bottom-1.5 -translate-x-1/2 w-3 h-3 bg-white/90 rotate-45 border-r border-b border-sky-200" />
+              </div>
+            )}
+
             {/* Speech Bubble */}
             {ov.speechBubble && (
               <div className="relative max-w-[230px] rounded-2xl bg-white/95 text-slate-900 px-3.5 py-2 text-xs sm:text-sm font-semibold shadow-xl border border-amber-200 animate-pop-in text-center break-words">

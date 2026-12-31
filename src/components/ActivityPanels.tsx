@@ -23,6 +23,7 @@ import {
   PRESET_MESSAGES_EN,
   PRESET_MESSAGES_TH,
 } from '../activities/activityData';
+import { useTypingIndicator } from './useTypingIndicator';
 
 // ============================================================================
 // 1. FLOATING ACTIVITY MENU
@@ -532,9 +533,11 @@ export const GiftUnwrapModal: React.FC<{
 export const SpeechBubbleModal: React.FC<{
   lang: Language;
   onSendBubble: (text: string) => void;
+  onTypingChange?: (typing: boolean) => void;
   onClose: () => void;
-}> = ({ lang, onSendBubble, onClose }) => {
+}> = ({ lang, onSendBubble, onTypingChange, onClose }) => {
   const [text, setText] = useState('');
+  useTypingIndicator(text, onTypingChange);
   const presets = lang === 'th' ? PRESET_MESSAGES_TH : PRESET_MESSAGES_EN;
 
   const handleSubmit = (e: React.FormEvent) => {

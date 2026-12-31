@@ -801,6 +801,7 @@ export class MultiplayerManager {
             ...this.partnerPlayer,
             speechBubble: payload.text,
             speechExpiresAt: Date.now() + 8500,
+            isTyping: false,
           };
           this.callbacks.onPartnerUpdate({ ...this.partnerPlayer });
         }
@@ -819,6 +820,16 @@ export class MultiplayerManager {
 
       case 'chat_message': {
         if (payload.message.senderToken === this.selfPlayer.playerToken) return;
+        // Show the chat message as a speech bubble above the sender's head on this device too
+        if (this.partnerPlayer) {
+          this.partnerPlayer = {
+            ...this.partnerPlayer,
+            speechBubble: payload.message.content.slice(0, 140),
+            speechExpiresAt: Date.now() + 8500,
+            isTyping: false,
+          };
+          this.callbacks.onPartnerUpdate({ ...this.partnerPlayer });
+        }
         this.callbacks.onMessageReceived(payload.message);
         break;
       }
@@ -923,6 +934,7 @@ export class MultiplayerManager {
       ...this.selfPlayer,
       speechBubble: trimmed,
       speechExpiresAt: Date.now() + 8500,
+      isTyping: false,
     };
     this.broadcastSelfStateImmediate();
 
