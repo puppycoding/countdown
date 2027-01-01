@@ -49,32 +49,63 @@ export const PlushAvatarSVG: React.FC<{ character: CharacterType; size?: number 
     );
   }
 
+  if (character === 'cat') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 80 80" fill="none">
+        <circle cx="40" cy="44" r="32" fill="#1e293b" fillOpacity="0.35" />
+        {/* Pointed cat ears */}
+        <path d="M20 38L23 16L37 30Z" fill="#1e2029" />
+        <path d="M23 34L25 21L33 29Z" fill="#fda4af" />
+        <path d="M60 38L57 16L43 30Z" fill="#1e2029" />
+        <path d="M57 34L55 21L47 29Z" fill="#fda4af" />
+        {/* Plush head */}
+        <ellipse cx="40" cy="47" rx="22" ry="19" fill="#1e2029" />
+        {/* Blush */}
+        <circle cx="26" cy="51" r="3.5" fill="#fb7185" fillOpacity="0.45" />
+        <circle cx="54" cy="51" r="3.5" fill="#fb7185" fillOpacity="0.45" />
+        {/* Bright yellow eyes */}
+        <circle cx="32" cy="45" r="3.8" fill="#facc15" />
+        <ellipse cx="32" cy="45" rx="1.5" ry="2.8" fill="#111827" />
+        <circle cx="33.2" cy="43.6" r="1.1" fill="#ffffff" />
+        <circle cx="48" cy="45" r="3.8" fill="#facc15" />
+        <ellipse cx="48" cy="45" rx="1.5" ry="2.8" fill="#111827" />
+        <circle cx="49.2" cy="43.6" r="1.1" fill="#ffffff" />
+        {/* Nose & Whiskers */}
+        <ellipse cx="40" cy="49" rx="2.2" ry="1.6" fill="#f472b6" />
+        <path d="M15 46H22M14 50H22M58 46H65M58 50H66" stroke="#cbd5e1" strokeWidth="1.5" strokeLinecap="round" />
+        {/* Warm amber scarf */}
+        <rect x="23" y="61" width="34" height="9" rx="4.5" fill="#f59e0b" />
+        <rect x="45" y="64" width="8" height="12" rx="4" fill="#d97706" />
+      </svg>
+    );
+  }
+
+  // Cute Pink Piggy
   return (
     <svg width={size} height={size} viewBox="0 0 80 80" fill="none">
       <circle cx="40" cy="44" r="32" fill="#1e293b" fillOpacity="0.35" />
-      {/* Pointed cat ears */}
-      <path d="M20 38L23 16L37 30Z" fill="#1e2029" />
-      <path d="M23 34L25 21L33 29Z" fill="#fda4af" />
-      <path d="M60 38L57 16L43 30Z" fill="#1e2029" />
-      <path d="M57 34L55 21L47 29Z" fill="#fda4af" />
-      {/* Plush head */}
-      <ellipse cx="40" cy="47" rx="22" ry="19" fill="#1e2029" />
-      {/* Blush */}
-      <circle cx="26" cy="51" r="3.5" fill="#fb7185" fillOpacity="0.45" />
-      <circle cx="54" cy="51" r="3.5" fill="#fb7185" fillOpacity="0.45" />
-      {/* Bright yellow eyes */}
-      <circle cx="32" cy="45" r="3.8" fill="#facc15" />
-      <ellipse cx="32" cy="45" rx="1.5" ry="2.8" fill="#111827" />
-      <circle cx="33.2" cy="43.6" r="1.1" fill="#ffffff" />
-      <circle cx="48" cy="45" r="3.8" fill="#facc15" />
-      <ellipse cx="48" cy="45" rx="1.5" ry="2.8" fill="#111827" />
-      <circle cx="49.2" cy="43.6" r="1.1" fill="#ffffff" />
-      {/* Nose & Whiskers */}
-      <ellipse cx="40" cy="49" rx="2.2" ry="1.6" fill="#f472b6" />
-      <path d="M15 46H22M14 50H22M58 46H65M58 50H66" stroke="#cbd5e1" strokeWidth="1.5" strokeLinecap="round" />
-      {/* Warm amber scarf */}
-      <rect x="23" y="61" width="34" height="9" rx="4.5" fill="#f59e0b" />
-      <rect x="45" y="64" width="8" height="12" rx="4" fill="#d97706" />
+      {/* Floppy pink piggy ears */}
+      <path d="M18 37L19 18L34 29Z" fill="#f472b6" />
+      <path d="M21 34L22 22L31 29Z" fill="#ec4899" />
+      <path d="M62 37L61 18L46 29Z" fill="#f472b6" />
+      <path d="M59 34L58 22L49 29Z" fill="#ec4899" />
+      {/* Chubby pastel-pink plush head */}
+      <ellipse cx="40" cy="47" rx="23" ry="19.5" fill="#fbcfe8" />
+      {/* Rosy blush cheeks */}
+      <circle cx="24.5" cy="51" r="4" fill="#fb7185" fillOpacity="0.55" />
+      <circle cx="55.5" cy="51" r="4" fill="#fb7185" fillOpacity="0.55" />
+      {/* Sparkly eyes */}
+      <circle cx="31" cy="43.5" r="3.1" fill="#1e1b2e" />
+      <circle cx="32" cy="42.3" r="1.1" fill="#ffffff" />
+      <circle cx="49" cy="43.5" r="3.1" fill="#1e1b2e" />
+      <circle cx="50" cy="42.3" r="1.1" fill="#ffffff" />
+      {/* Cute oval piggy snout + 2 nostrils */}
+      <ellipse cx="40" cy="50.5" rx="7.8" ry="5.6" fill="#f472b6" />
+      <ellipse cx="37.3" cy="50.5" rx="1.5" ry="2.1" fill="#831843" />
+      <ellipse cx="42.7" cy="50.5" rx="1.5" ry="2.1" fill="#831843" />
+      {/* Cozy sky-blue winter scarf */}
+      <rect x="23" y="61" width="34" height="9" rx="4.5" fill="#38bdf8" />
+      <rect x="45" y="64" width="8" height="12" rx="4" fill="#0284c7" />
     </svg>
   );
 };
@@ -190,38 +221,51 @@ export const LobbyModal: React.FC<LobbyModalProps> = ({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Character Picker */}
+          {/* Character Picker (3 adorable plush options: Bunny, Cat, Piggy!) */}
           <div>
             <label className="block text-xs font-semibold text-sky-200 mb-2">
               {t(lang, 'chooseCharacter')}
             </label>
-            <div className="grid grid-cols-2 gap-3">
-              {(['bunny', 'cat'] as CharacterType[]).map((c) => {
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+              {(['bunny', 'cat', 'pig'] as CharacterType[]).map((c) => {
                 const selected = character === c;
+                const charName =
+                  c === 'bunny'
+                    ? t(lang, 'bunnyName')
+                    : c === 'cat'
+                    ? t(lang, 'catName')
+                    : t(lang, 'pigName');
+                const charDesc =
+                  c === 'bunny'
+                    ? t(lang, 'bunnyDesc')
+                    : c === 'cat'
+                    ? t(lang, 'catDesc')
+                    : t(lang, 'pigDesc');
+
                 return (
                   <button
                     key={c}
                     type="button"
                     onClick={() => setCharacter(c)}
-                    className={`group relative rounded-2xl p-3 text-left border transition-all ${
+                    className={`group relative rounded-2xl p-2.5 sm:p-3 text-left border transition-all ${
                       selected
                         ? 'bg-gradient-to-br from-sky-400/25 via-indigo-500/20 to-pink-400/20 border-amber-300 shadow-lg shadow-amber-400/10 scale-[1.01]'
                         : 'bg-slate-900/50 border-white/10 hover:border-sky-300/40'
                     }`}
                   >
                     <div className="flex flex-col items-center text-center">
-                      <div className="mb-1.5 transition-transform group-hover:scale-105">
-                        <PlushAvatarSVG character={c} size={66} />
+                      <div className="mb-1 transition-transform group-hover:scale-105">
+                        <PlushAvatarSVG character={c} size={60} />
                       </div>
-                      <div className="font-bold text-sm text-white">
-                        {c === 'bunny' ? t(lang, 'bunnyName') : t(lang, 'catName')}
+                      <div className="font-bold text-xs sm:text-sm text-white leading-snug">
+                        {charName}
                       </div>
-                      <div className="text-[11px] text-sky-200/75 mt-0.5 leading-tight">
-                        {c === 'bunny' ? t(lang, 'bunnyDesc') : t(lang, 'catDesc')}
+                      <div className="text-[10px] sm:text-[11px] text-sky-200/75 mt-0.5 leading-tight">
+                        {charDesc}
                       </div>
                     </div>
                     {selected && (
-                      <span className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-amber-300 text-slate-950 flex items-center justify-center text-xs font-bold">
+                      <span className="absolute top-2 right-2 w-4.5 h-4.5 rounded-full bg-amber-300 text-slate-950 flex items-center justify-center text-[10px] font-bold">
                         ♥
                       </span>
                     )}

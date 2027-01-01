@@ -1,5 +1,5 @@
 import React from 'react';
-import { Language, ScreenProjectedPlayer } from '../types/game';
+import { getCharacterEmoji, Language, ScreenProjectedPlayer } from '../types/game';
 import { t } from '../i18n/translations';
 
 interface CharacterOverlaysProps {
@@ -78,7 +78,7 @@ export const CharacterOverlays: React.FC<CharacterOverlaysProps> = ({
                   : 'bg-pink-950/75 border-pink-300/45 text-pink-100'
               }`}
             >
-              <span>{ov.character === 'bunny' ? '🐰' : '🐱'}</span>
+              <span>{getCharacterEmoji(ov.character)}</span>
               <span>{ov.displayName}</span>
             </div>
           </div>

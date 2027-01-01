@@ -13,6 +13,7 @@ export function animatePlushCharacter(
   isCelebrating2027: boolean
 ): void {
   const isBunny = rig.type === 'bunny';
+  const isCat = rig.type === 'cat';
   const t = elapsedSec;
 
   // Reset baseline transforms
@@ -33,11 +34,17 @@ export function animatePlushCharacter(
     rig.leftEar.rotation.x = Math.sin(t * 1.4) * 0.05;
     rig.rightEar.rotation.x = Math.cos(t * 1.5) * 0.05;
     rig.tail.rotation.y = Math.sin(t * 4) * 0.12;
-  } else {
+  } else if (isCat) {
     rig.leftEar.rotation.z = 0.34 + Math.sin(t * 2.6) * 0.04;
     rig.rightEar.rotation.z = -0.34 - Math.sin(t * 2.6 + 0.9) * 0.04;
     rig.tail.rotation.y = Math.sin(t * 2.8) * 0.38;
     rig.tail.rotation.x = Math.cos(t * 1.9) * 0.1;
+  } else {
+    // Cute piggy floppy ear bounce & curly tail wiggle!
+    rig.leftEar.rotation.z = 0.52 + Math.sin(t * 3.0) * 0.07;
+    rig.rightEar.rotation.z = -0.52 - Math.sin(t * 3.0 + 0.6) * 0.07;
+    rig.tail.rotation.z = Math.sin(t * 5.5) * 0.24;
+    rig.tail.rotation.y = Math.cos(t * 4.2) * 0.18;
   }
 
   // Soft breathing scale/bob

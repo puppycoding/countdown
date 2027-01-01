@@ -29,7 +29,7 @@ create table if not exists public.room_players (
   room_code text not null references public.rooms(code) on delete cascade,
   player_token text not null,
   display_name text not null check (char_length(display_name) between 1 and 32),
-  character_type text not null check (character_type in ('bunny', 'cat')),
+  character_type text not null check (character_type in ('bunny', 'cat', 'pig')),
   pos_x double precision not null default 0,
   pos_z double precision not null default 2.5,
   rotation_y double precision not null default 0,
@@ -91,7 +91,7 @@ create table if not exists public.room_messages (
   room_code text not null references public.rooms(code) on delete cascade,
   sender_token text not null,
   sender_name text not null check (char_length(sender_name) between 1 and 32),
-  sender_character text not null check (sender_character in ('bunny', 'cat')),
+  sender_character text not null check (sender_character in ('bunny', 'cat', 'pig')),
   content text not null check (char_length(content) between 1 and 300),
   message_kind text not null default 'chat' check (message_kind in ('chat', 'bubble', 'gift', 'system')),
   metadata jsonb not null default '{}'::jsonb,
@@ -131,7 +131,24 @@ begin
     insert into public.rooms (code)
     values (p_room_code)
     returning * into v_room;
+  else
+    -- Refresh room activity timestamp so active rooms are never expired
+    update public.rooms
+    set updated_at = now()
+    where id = v_room.id
+    returning * into v_room;
   end if;
+
+  -- Opportunistically remove rooms abandoned for > 7 days (fast indexed delete)
+  delete from public.rooms r
+  where r.code <> p_room_code
+    and r.updated_at < now() - interval '7 days'
+    and not exists (
+      select 1 from public.room_players p
+      where p.room_code = r.code
+        and p.is_online = true
+        and p.last_seen_at >= now() - interval '1 minute'
+    );
 
   -- Clean up any offline or stale player slots so returning players can rejoin smoothly
   delete from public.room_players
@@ -240,6 +257,15 @@ create policy "Allow insert room messages"
   on public.room_messages for insert
   with check (char_length(content) between 1 and 300);
 
+-- Ensure existing tables accept the new 'pig' character option as well
+alter table public.room_players drop constraint if exists room_players_character_type_check;
+alter table public.room_players add constraint room_players_character_type_check
+  check (character_type in ('bunny', 'cat', 'pig'));
+
+alter table public.room_messages drop constraint if exists room_messages_sender_character_check;
+alter table public.room_messages add constraint room_messages_sender_character_check
+  check (sender_character in ('bunny', 'cat', 'pig'));
+
 -- 7. Enable Supabase Realtime on tables
 do $$
 begin
@@ -263,4 +289,66 @@ begin
   ) then
     alter publication supabase_realtime add table public.room_messages;
   end if;
+end $$;
+
+-- 8. Automatic 7-Day Inactive Room Cleanup (TTL)
+create index if not exists idx_rooms_updated_at on public.rooms (updated_at);
+
+create or replace function public.touch_room_updated_at()
+returns trigger
+language plpgsql
+security definer
+as $$
+begin
+  update public.rooms
+  set updated_at = now()
+  where code = new.room_code;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_touch_room_on_message on public.room_messages;
+create trigger trg_touch_room_on_message
+after insert on public.room_messages
+for each row
+execute function public.touch_room_updated_at();
+
+create or replace function public.cleanup_inactive_rooms()
+returns integer
+language plpgsql
+security definer
+as $$
+declare
+  deleted_count integer;
+begin
+  delete from public.rooms r
+  where r.updated_at < now() - interval '7 days'
+    and not exists (
+      select 1 from public.room_players p
+      where p.room_code = r.code
+        and p.is_online = true
+        and p.last_seen_at >= now() - interval '1 minute'
+    );
+  get diagnostics deleted_count = row_count;
+  return deleted_count;
+end;
+$$;
+
+-- Optional daily scheduled cleanup via pg_cron (if pg_cron extension is enabled in Supabase)
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.unschedule('cleanup-inactive-countdown-rooms')
+    where exists (
+      select 1 from cron.job where jobname = 'cleanup-inactive-countdown-rooms'
+    );
+    perform cron.schedule(
+      'cleanup-inactive-countdown-rooms',
+      '0 3 * * *',
+      'select public.cleanup_inactive_rooms();'
+    );
+  end if;
+exception when others then
+  -- Safe fallback: lazy cleanup inside join_or_reconnect_room still runs automatically
+  null;
 end $$;

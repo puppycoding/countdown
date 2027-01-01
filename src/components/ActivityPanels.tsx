@@ -11,6 +11,7 @@ import {
 import {
   FishCatchEvent,
   FishingPhase,
+  getCharacterEmoji,
   GiftDeliveryEvent,
   Language,
   MarshmallowStage,
@@ -237,7 +238,7 @@ export const MarshmallowWidget: React.FC<{
           {partnerPlayer?.isOnline && partnerPlayer.activity === 'marshmallow' && (
             <div className="text-[11px] text-pink-200 bg-pink-500/10 border border-pink-300/20 rounded-xl px-3 py-1.5 flex items-center justify-between">
               <span>
-                {partnerPlayer.character === 'bunny' ? '🐰' : '🐱'} {partnerPlayer.displayName}:
+                {getCharacterEmoji(partnerPlayer.character)} {partnerPlayer.displayName}:
               </span>
               <span className="font-bold">{stageLabel(partnerPlayer.marshmallowStage)}</span>
             </div>
@@ -346,7 +347,7 @@ export const FishCatchShowcaseModal: React.FC<{
     <div className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-sm">
       <div className="w-full max-w-xs rounded-3xl bg-gradient-to-b from-[#132952] to-[#0b1733] border-2 border-sky-300/45 p-6 text-center shadow-2xl animate-pop-in">
         <div className="text-xs font-bold text-amber-200 mb-1">
-          {catchEvent.catcherCharacter === 'bunny' ? '🐰' : '🐱'}{' '}
+          {getCharacterEmoji(catchEvent.catcherCharacter)}{' '}
           {catchEvent.catcherName} • {t(lang, 'fishCaughtBanner')}
         </div>
 
@@ -480,7 +481,7 @@ export const GiftUnwrapModal: React.FC<{
     <div className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
       <div className="w-full max-w-sm rounded-3xl bg-gradient-to-b from-[#1e214d] to-[#101736] border-2 border-pink-300/50 p-6 text-center shadow-2xl animate-pop-in">
         <div className="text-xs font-bold text-pink-200 mb-2">
-          {delivery.fromCharacter === 'bunny' ? '🐰' : '🐱'} {delivery.fromName}{' '}
+          {getCharacterEmoji(delivery.fromCharacter)} {delivery.fromName}{' '}
           {t(lang, 'giftReceivedFrom')}
         </div>
 

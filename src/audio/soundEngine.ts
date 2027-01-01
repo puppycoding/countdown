@@ -203,7 +203,7 @@ class SoundEngine {
     harmonic.stop(now + 1.5);
   }
 
-  public playCharacterBoop(character: 'bunny' | 'cat'): void {
+  public playCharacterBoop(character: 'bunny' | 'cat' | 'pig'): void {
     if (!this.ctx || !this.sfxGain || !this.settings.sfxEnabled) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
@@ -213,10 +213,16 @@ class SoundEngine {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(520, now);
       osc.frequency.exponentialRampToValueAtTime(780, now + 0.11);
-    } else {
+    } else if (character === 'cat') {
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(640, now);
       osc.frequency.exponentialRampToValueAtTime(480, now + 0.16);
+    } else {
+      // Cute bouncy piggy boop!
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(360, now);
+      osc.frequency.exponentialRampToValueAtTime(520, now + 0.08);
+      osc.frequency.exponentialRampToValueAtTime(410, now + 0.16);
     }
 
     gain.gain.setValueAtTime(0.11, now);

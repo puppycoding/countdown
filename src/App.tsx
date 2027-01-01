@@ -358,7 +358,10 @@ export const App: React.FC = () => {
       onHugMatched: (centerX, centerZ) => {
         const me = selfRef.current;
         if (!me) return;
-        const isLeft = me.character === 'bunny';
+        const partner = partnerRef.current;
+        const isLeft = partner
+          ? me.playerToken < partner.playerToken
+          : me.character !== 'cat';
         const myX = centerX + (isLeft ? -0.38 : 0.38);
         // Three-quarter outward angle so both cute plush faces are clearly visible while hugging!
         const myRot = isLeft ? 0.62 : -0.62;
@@ -384,7 +387,10 @@ export const App: React.FC = () => {
       onHoldHandsMatched: (centerX, centerZ) => {
         const me = selfRef.current;
         if (!me) return;
-        const isLeft = me.character === 'bunny';
+        const partner = partnerRef.current;
+        const isLeft = partner
+          ? me.playerToken < partner.playerToken
+          : me.character !== 'cat';
         const myX = centerX + (isLeft ? -0.48 : 0.48);
         // Face forward toward camera together while holding hands in front of 2026/2027!
         const myRot = 0;
@@ -609,7 +615,7 @@ export const App: React.FC = () => {
       if (d0 < 0.6) return seats[1];
       if (d1 < 0.6) return seats[0];
     }
-    return me.character === 'bunny' ? seats[0] : seats[1];
+    return me.character === 'cat' ? seats[1] : seats[0];
   };
 
   const chooseFishingSeat = (me: PlayerState) => {
@@ -621,7 +627,7 @@ export const App: React.FC = () => {
       if (d0 < 0.6) return seats[1];
       if (d1 < 0.6) return seats[0];
     }
-    return me.character === 'bunny' ? seats[0] : seats[1];
+    return me.character === 'cat' ? seats[1] : seats[0];
   };
 
   const handleSitByCampfire = () => {
@@ -834,7 +840,7 @@ export const App: React.FC = () => {
         const cz = (me.z + partner.z) / 2;
         mpRef.current?.broadcastHugMatched(cx, cz);
 
-        const isLeft = me.character === 'bunny';
+        const isLeft = me.playerToken < partner.playerToken;
         const myX = cx + (isLeft ? -0.38 : 0.38);
         const myRot = isLeft ? 0.62 : -0.62;
         worldRef.current?.teleportSelfTo(myX, cz, myRot);
@@ -866,7 +872,7 @@ export const App: React.FC = () => {
       const cz = (me.z + partner.z) / 2;
       mpRef.current?.broadcastHoldHands(cx, cz);
 
-      const isLeft = me.character === 'bunny';
+      const isLeft = me.playerToken < partner.playerToken;
       const myX = cx + (isLeft ? -0.48 : 0.48);
       worldRef.current?.teleportSelfTo(myX, cz, 0);
       worldRef.current?.triggerLoveSparklesBetweenPlayers();

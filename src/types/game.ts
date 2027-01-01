@@ -1,6 +1,12 @@
 export type Language = 'th' | 'en';
 
-export type CharacterType = 'bunny' | 'cat';
+export type CharacterType = 'bunny' | 'cat' | 'pig';
+
+export function getCharacterEmoji(character: CharacterType): string {
+  if (character === 'bunny') return '🐰';
+  if (character === 'cat') return '🐱';
+  return '🐷';
+}
 
 export type EmoteType =
   | 'idle'

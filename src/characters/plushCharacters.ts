@@ -43,27 +43,29 @@ export function createPlushCharacterRig(type: CharacterType): PlushCharacterRig 
   root.add(bodyPivot);
 
   const isBunny = type === 'bunny';
+  const isCat = type === 'cat';
+  const isPig = type === 'pig';
 
   // Plush felt-like matte materials
   const furMat = new THREE.MeshStandardMaterial({
-    color: isBunny ? 0xfcfdff : 0x1e2029,
+    color: isBunny ? 0xfcfdff : isCat ? 0x1e2029 : 0xfbcfe8,
     roughness: 0.88,
     metalness: 0.02,
   });
 
   const bellyMat = new THREE.MeshStandardMaterial({
-    color: isBunny ? 0xfff1f5 : 0x2b2e3b,
+    color: isBunny ? 0xfff1f5 : isCat ? 0x2b2e3b : 0xffe4ef,
     roughness: 0.9,
     metalness: 0.0,
   });
 
   const innerEarMat = new THREE.MeshStandardMaterial({
-    color: isBunny ? 0xf9a8d4 : 0xfda4af,
+    color: isBunny ? 0xf9a8d4 : isCat ? 0xfda4af : 0xf472b6,
     roughness: 0.85,
   });
 
   const scarfMat = new THREE.MeshStandardMaterial({
-    color: isBunny ? 0xf472b6 : 0xf59e0b,
+    color: isBunny ? 0xf472b6 : isCat ? 0xf59e0b : 0x38bdf8,
     roughness: 0.78,
     metalness: 0.04,
   });
@@ -126,17 +128,17 @@ export function createPlushCharacterRig(type: CharacterType): PlushCharacterRig 
   headGroup.add(headMesh);
 
   // Eyes
-  const eyeColor = isBunny ? 0x1e1b2e : 0xfacc15;
+  const eyeColor = isCat ? 0xfacc15 : 0x1e1b2e;
   const eyeMat = new THREE.MeshStandardMaterial({
     color: eyeColor,
     roughness: 0.2,
-    emissive: isBunny ? 0x000000 : 0xca8a04,
-    emissiveIntensity: isBunny ? 0 : 0.35,
+    emissive: isCat ? 0xca8a04 : 0x000000,
+    emissiveIntensity: isCat ? 0.35 : 0,
   });
 
   const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.072, 16, 14), eyeMat);
   leftEye.scale.set(0.95, 1.15, 0.6);
-  leftEye.position.set(-0.175, 0.03, 0.415);
+  leftEye.position.set(-0.175, isPig ? 0.055 : 0.03, 0.415);
   headGroup.add(leftEye);
 
   const rightEye = leftEye.clone();
@@ -145,7 +147,7 @@ export function createPlushCharacterRig(type: CharacterType): PlushCharacterRig 
 
   // Cat pupils + sparkly eye catchlights
   const whiteSparkleMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  if (!isBunny) {
+  if (isCat) {
     const pupilMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
     const leftPupil = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), pupilMat);
     leftPupil.scale.set(0.65, 1.15, 0.5);
@@ -158,7 +160,7 @@ export function createPlushCharacterRig(type: CharacterType): PlushCharacterRig 
   }
 
   const leftCatchlight = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), whiteSparkleMat);
-  leftCatchlight.position.set(-0.155, 0.062, 0.462);
+  leftCatchlight.position.set(-0.155, isPig ? 0.086 : 0.062, 0.462);
   headGroup.add(leftCatchlight);
 
   const rightCatchlight = leftCatchlight.clone();
@@ -166,28 +168,52 @@ export function createPlushCharacterRig(type: CharacterType): PlushCharacterRig 
   headGroup.add(rightCatchlight);
 
   // Rosy blush cheeks
-  const leftBlush = new THREE.Mesh(new THREE.CircleGeometry(0.075, 16), blushMat);
-  leftBlush.position.set(-0.27, -0.06, 0.405);
+  const leftBlush = new THREE.Mesh(new THREE.CircleGeometry(0.078, 16), blushMat);
+  leftBlush.position.set(-0.275, -0.06, 0.405);
   leftBlush.rotation.y = -0.36;
   headGroup.add(leftBlush);
 
-  const rightBlush = new THREE.Mesh(new THREE.CircleGeometry(0.075, 16), blushMat);
-  rightBlush.position.set(0.27, -0.06, 0.405);
+  const rightBlush = new THREE.Mesh(new THREE.CircleGeometry(0.078, 16), blushMat);
+  rightBlush.position.set(0.275, -0.06, 0.405);
   rightBlush.rotation.y = 0.36;
   headGroup.add(rightBlush);
 
-  // Cute button nose
-  const noseMat = new THREE.MeshStandardMaterial({
-    color: 0xf472b6,
-    roughness: 0.45,
-  });
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), noseMat);
-  nose.scale.set(1.2, 0.85, 0.8);
-  nose.position.set(0, -0.03, 0.455);
-  headGroup.add(nose);
+  // Cute Nose / Piggy Snout!
+  if (isPig) {
+    const snoutMat = new THREE.MeshStandardMaterial({
+      color: 0xf472b6,
+      roughness: 0.55,
+    });
+    const nostrilMat = new THREE.MeshBasicMaterial({ color: 0x831843 });
+
+    const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.125, 0.1, 22), snoutMat);
+    snout.rotation.x = Math.PI / 2;
+    snout.scale.set(1.22, 1, 0.88);
+    snout.position.set(0, -0.045, 0.452);
+    snout.castShadow = true;
+    headGroup.add(snout);
+
+    const leftNostril = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 10), nostrilMat);
+    leftNostril.scale.set(0.85, 1.25, 0.5);
+    leftNostril.position.set(-0.046, -0.045, 0.502);
+    headGroup.add(leftNostril);
+
+    const rightNostril = leftNostril.clone();
+    rightNostril.position.x = 0.046;
+    headGroup.add(rightNostril);
+  } else {
+    const noseMat = new THREE.MeshStandardMaterial({
+      color: 0xf472b6,
+      roughness: 0.45,
+    });
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), noseMat);
+    nose.scale.set(1.2, 0.85, 0.8);
+    nose.position.set(0, -0.03, 0.455);
+    headGroup.add(nose);
+  }
 
   // Whiskers for Black Cat
-  if (!isBunny) {
+  if (isCat) {
     const whiskerMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
     for (const side of [-1, 1]) {
       for (let i = -1; i <= 1; i++) {
@@ -203,7 +229,7 @@ export function createPlushCharacterRig(type: CharacterType): PlushCharacterRig 
     }
   }
 
-  // 4. Ears (Long plush bunny ears vs Cute pointed cat ears)
+  // 4. Ears (Long bunny ears vs Pointed cat ears vs Floppy cute piggy ears)
   const leftEar = new THREE.Group();
   const rightEar = new THREE.Group();
 
@@ -229,7 +255,7 @@ export function createPlushCharacterRig(type: CharacterType): PlushCharacterRig 
     const rInner = lInner.clone();
     rightEar.add(rOuter, rInner);
     rightEar.rotation.z = -0.12;
-  } else {
+  } else if (isCat) {
     leftEar.position.set(-0.27, 0.33, 0);
     rightEar.position.set(0.27, 0.33, 0);
 
@@ -248,6 +274,31 @@ export function createPlushCharacterRig(type: CharacterType): PlushCharacterRig 
     const rInner = lInner.clone();
     rightEar.add(rOuter, rInner);
     rightEar.rotation.z = -0.34;
+  } else {
+    // Cute rounded floppy piggy ears tilted slightly forward & outward
+    leftEar.position.set(-0.31, 0.3, 0.07);
+    rightEar.position.set(0.31, 0.3, 0.07);
+
+    const pigEarGeo = new THREE.ConeGeometry(0.15, 0.26, 16);
+    pigEarGeo.scale(1.05, 1, 0.55);
+    const pigInnerGeo = new THREE.ConeGeometry(0.09, 0.17, 12);
+    pigInnerGeo.scale(1, 1, 0.45);
+
+    const lOuter = new THREE.Mesh(pigEarGeo, innerEarMat);
+    lOuter.position.y = 0.09;
+    lOuter.castShadow = true;
+    const lInner = new THREE.Mesh(
+      pigInnerGeo,
+      new THREE.MeshStandardMaterial({ color: 0xec4899, roughness: 0.85 })
+    );
+    lInner.position.set(0, 0.08, 0.036);
+    leftEar.add(lOuter, lInner);
+    leftEar.rotation.set(0.32, -0.18, 0.52);
+
+    const rOuter = lOuter.clone();
+    const rInner = lInner.clone();
+    rightEar.add(rOuter, rInner);
+    rightEar.rotation.set(0.32, 0.18, -0.52);
   }
   headGroup.add(leftEar, rightEar);
 
@@ -285,14 +336,14 @@ export function createPlushCharacterRig(type: CharacterType): PlushCharacterRig 
   rightLeg.add(rLegMesh);
   bodyPivot.add(rightLeg);
 
-  // 7. Tail (Fluffy bunny pom-pom vs Expressive curved cat tail)
+  // 7. Tail (Fluffy bunny pom-pom vs Curved cat tail vs Curly piggy tail!)
   const tail = new THREE.Group();
   tail.position.set(0, 0.42, -0.4);
   if (isBunny) {
     const pom = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 14), furMat);
     pom.castShadow = true;
     tail.add(pom);
-  } else {
+  } else if (isCat) {
     const curve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0, 0, 0),
       new THREE.Vector3(0, 0.16, -0.24),
@@ -305,6 +356,27 @@ export function createPlushCharacterRig(type: CharacterType): PlushCharacterRig 
     );
     tailTube.castShadow = true;
     tail.add(tailTube);
+  } else {
+    // Adorable curly corkscrew piggy tail!
+    const curlPts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 16; i++) {
+      const u = i / 16;
+      const ang = u * Math.PI * 2.6;
+      curlPts.push(
+        new THREE.Vector3(
+          Math.sin(ang) * 0.075,
+          0.04 + Math.cos(ang) * 0.075 + u * 0.08,
+          -u * 0.22
+        )
+      );
+    }
+    const curlCurve = new THREE.CatmullRomCurve3(curlPts);
+    const pigTail = new THREE.Mesh(
+      new THREE.TubeGeometry(curlCurve, 20, 0.036, 8, false),
+      innerEarMat
+    );
+    pigTail.castShadow = true;
+    tail.add(pigTail);
   }
   bodyPivot.add(tail);
 

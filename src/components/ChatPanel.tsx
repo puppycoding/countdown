@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Send, X } from 'lucide-react';
-import { ChatMessage, Language } from '../types/game';
+import { ChatMessage, getCharacterEmoji, Language } from '../types/game';
 import { t } from '../i18n/translations';
 import { useTypingIndicator } from './useTypingIndicator';
 
@@ -80,7 +80,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                 className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
               >
                 <div className="flex items-center gap-1 text-[10px] text-sky-200/70 mb-0.5 px-1">
-                  <span>{m.senderCharacter === 'bunny' ? '🐰' : '🐱'}</span>
+                  <span>{getCharacterEmoji(m.senderCharacter)}</span>
                   <span className="font-semibold">{m.senderName}</span>
                   <span>•</span>
                   <span>{formatTime(m.createdAt)}</span>

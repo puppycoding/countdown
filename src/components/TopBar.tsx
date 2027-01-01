@@ -13,6 +13,7 @@ import {
 import {
   AudioSettings,
   ConnectionState,
+  getCharacterEmoji,
   Language,
   PlayerState,
   TransportMode,
@@ -114,7 +115,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             title={t(lang, 'editNameTooltip')}
             className="group flex items-center gap-1.5 hover:bg-white/10 rounded-full px-1.5 py-0.5 -mx-1.5 -my-0.5 transition"
           >
-            <span>{selfPlayer.character === 'bunny' ? '🐰' : '🐱'}</span>
+            <span>{getCharacterEmoji(selfPlayer.character)}</span>
             <span className="font-bold text-white group-hover:text-amber-200 max-w-[82px] sm:max-w-[120px] truncate transition">
               {selfPlayer.displayName}
             </span>
@@ -127,7 +128,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           {/* Partner */}
           {partnerPlayer ? (
             <div className="flex items-center gap-1.5">
-              <span>{partnerPlayer.character === 'bunny' ? '🐰' : '🐱'}</span>
+              <span>{getCharacterEmoji(partnerPlayer.character)}</span>
               <span
                 className={`font-bold max-w-[82px] sm:max-w-[120px] truncate ${
                   partnerPlayer.isOnline ? 'text-amber-100' : 'text-slate-400'

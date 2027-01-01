@@ -93,7 +93,13 @@ export function getSavedTabSession(): StoredTabSession | null {
     const raw = sessionStorage.getItem(SESSION_ACTIVE_ROOM_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StoredTabSession;
-    if (parsed.roomCode && parsed.displayName && (parsed.character === 'bunny' || parsed.character === 'cat')) {
+    if (
+      parsed.roomCode &&
+      parsed.displayName &&
+      (parsed.character === 'bunny' ||
+        parsed.character === 'cat' ||
+        parsed.character === 'pig')
+    ) {
       return parsed;
     }
   } catch {
