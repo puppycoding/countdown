@@ -14,6 +14,7 @@ import {
 } from '../types/game';
 
 const SESSION_PLAYER_TOKEN_KEY = 'olc2027_tab_player_token';
+const DEVICE_PLAYER_TOKEN_KEY = 'olc2027_device_player_token';
 const SESSION_ACTIVE_ROOM_KEY = 'olc2027_tab_active_session';
 const LOCAL_ROOMS_STORAGE_KEY = 'olc2027_local_preview_rooms_v1';
 
@@ -60,11 +61,25 @@ export function generateRoomCode(): string {
 }
 
 /**
- * Per-tab sessionStorage token:
- * - Refreshing the SAME browser tab keeps the exact token -> seamless reconnect!
- * - Opening a SECOND browser tab creates a distinct token -> easy 2-player testing on 1 machine!
+ * Device-persistent token in Supabase mode (localStorage):
+ * - Swiping away a tab / closing Safari or LINE and tapping the link again keeps the SAME token -> instant rejoin, never ROOM_FULL!
+ * Per-tab token in Local Preview mode (sessionStorage):
+ * - Opening 2 tabs on 1 computer creates 2 distinct players for local testing.
  */
-export function getOrCreatePlayerToken(): string {
+export function getOrCreatePlayerToken(mode: TransportMode = 'supabase'): string {
+  if (mode === 'supabase') {
+    try {
+      let token = localStorage.getItem(DEVICE_PLAYER_TOKEN_KEY);
+      if (!token) {
+        token = `plr_${Math.random().toString(36).slice(2, 10)}_${Date.now().toString(36)}`;
+        localStorage.setItem(DEVICE_PLAYER_TOKEN_KEY, token);
+      }
+      return token;
+    } catch {
+      // Fall through to sessionStorage if localStorage is restricted
+    }
+  }
+
   let token = sessionStorage.getItem(SESSION_PLAYER_TOKEN_KEY);
   if (!token) {
     token = `plr_${Math.random().toString(36).slice(2, 10)}_${Date.now().toString(36)}`;
@@ -203,7 +218,8 @@ export class MultiplayerManager {
       return;
     }
 
-    // Best-effort keepalive PATCH on tab swipe/close (iOS Safari, Android Chrome, Desktop)
+    // Best-effort keepalive DELETE on tab swipe/close (iOS Safari, Android Chrome, Desktop)
+    // Note: if the user only locked their screen and unlocks later, resumeAfterScreenWake() automatically re-joins the same room!
     const config = getSupabaseConfigInfo();
     if (config.isConfigured) {
       const url = `${config.url.replace(/\/$/, '')}/rest/v1/room_players?room_code=eq.${encodeURIComponent(
@@ -211,18 +227,13 @@ export class MultiplayerManager {
       )}&player_token=eq.${encodeURIComponent(this.selfPlayer.playerToken)}`;
       try {
         void fetch(url, {
-          method: 'PATCH',
+          method: 'DELETE',
           keepalive: true,
           headers: {
-            'Content-Type': 'application/json',
             apikey: config.anonKey,
             Authorization: `Bearer ${config.anonKey}`,
             Prefer: 'return=minimal',
           },
-          body: JSON.stringify({
-            is_online: false,
-            last_seen_at: new Date().toISOString(),
-          }),
         });
       } catch {
         // Fallback: partner Presence disconnect + 20s SQL stale cleanup will still free the slot
@@ -250,9 +261,9 @@ export class MultiplayerManager {
     await this.leaveRoom(false);
 
     const cleanCode = params.roomCode.trim().toUpperCase();
-    const playerToken = getOrCreatePlayerToken();
     const configInfo = getSupabaseConfigInfo();
     this.transportMode = configInfo.isConfigured ? 'supabase' : 'local-preview';
+    const playerToken = getOrCreatePlayerToken(this.transportMode);
     this.callbacks.onConnectionChange('connecting', this.transportMode);
 
     if (this.transportMode === 'supabase') {
@@ -301,6 +312,15 @@ export class MultiplayerManager {
     let celebrationSubtitle = 'อีกหนึ่งปีที่เราได้อยู่ด้วยกัน ♥';
     let spawnX = params.character === 'bunny' ? -1.35 : 1.35;
     let spawnZ = 2.6;
+
+    // Proactively prune any offline or stale (>15s) ghost rows before checking room capacity
+    const staleCutoff = new Date(Date.now() - 15000).toISOString();
+    await supabase
+      .from('room_players')
+      .delete()
+      .eq('room_code', params.roomCode)
+      .neq('player_token', params.playerToken)
+      .or(`is_online.eq.false,last_seen_at.lt.${staleCutoff}`);
 
     // Try atomic RPC first, fallback to standard table queries if RPC wasn't applied separately
     const rpcRes = await supabase.rpc('join_or_reconnect_room', {
@@ -462,7 +482,12 @@ export class MultiplayerManager {
       .select('*')
       .eq('room_code', params.roomCode);
 
-    const partnerRow = (allPlayers ?? []).find((p) => p.player_token !== params.playerToken);
+    const partnerRow = (allPlayers ?? []).find(
+      (p) =>
+        p.player_token !== params.playerToken &&
+        Boolean(p.is_online) &&
+        Date.now() - new Date(p.last_seen_at || 0).getTime() < 18000
+    );
     if (partnerRow) {
       this.partnerPlayer = {
         playerToken: partnerRow.player_token,
@@ -600,22 +625,29 @@ export class MultiplayerManager {
           }
         } else if (this.partnerPlayer && this.partnerWasOnline) {
           const leftPartnerToken = this.partnerPlayer.playerToken;
+          const leftPartnerName = this.partnerPlayer.displayName;
           this.partnerWasOnline = false;
-          this.partnerPlayer = {
-            ...this.partnerPlayer,
-            isOnline: false,
-            isMoving: false,
-          };
-          this.callbacks.onPartnerUpdate({ ...this.partnerPlayer });
-          this.callbacks.onPartnerConnectionEvent('left', this.partnerPlayer.displayName);
+          // Clear disconnected partner from TopBar & 3D scene immediately so no ghost name remains stuck!
+          this.partnerPlayer = null;
+          this.callbacks.onPartnerUpdate(null);
+          this.callbacks.onPartnerConnectionEvent('left', leftPartnerName);
 
-          // Immediately mark the disconnected partner offline in Postgres so they can rejoin from any tab/device right away
+          // Immediately delete the disconnected partner's row in Postgres so they can rejoin from any tab/device right away
           if (this.roomCode) {
             void supabase
               .from('room_players')
-              .update({ is_online: false, last_seen_at: new Date().toISOString() })
+              .delete()
               .eq('room_code', this.roomCode)
-              .eq('player_token', leftPartnerToken);
+              .eq('player_token', leftPartnerToken)
+              .then(({ error }) => {
+                if (error && this.roomCode) {
+                  void supabase
+                    .from('room_players')
+                    .update({ is_online: false, last_seen_at: new Date().toISOString() })
+                    .eq('room_code', this.roomCode)
+                    .eq('player_token', leftPartnerToken);
+                }
+              });
           }
         }
       })
