@@ -44,7 +44,7 @@ create table if not exists public.room_players (
 
 create index if not exists idx_room_players_room_code on public.room_players (room_code);
 
--- 3. Trigger enforcing strictly AT MOST 2 players per room
+-- 3. Trigger enforcing strictly AT MOST 2 active players per room
 create or replace function public.enforce_two_players_per_room()
 returns trigger
 language plpgsql
@@ -60,6 +60,12 @@ begin
   ) then
     return new;
   end if;
+
+  -- Free slots left behind by players who went offline or closed the browser
+  delete from public.room_players
+  where room_code = new.room_code
+    and player_token <> new.player_token
+    and (is_online = false or last_seen_at < now() - interval '20 seconds');
 
   select count(*) into existing_count
   from public.room_players
@@ -126,6 +132,12 @@ begin
     values (p_room_code)
     returning * into v_room;
   end if;
+
+  -- Clean up any offline or stale player slots so returning players can rejoin smoothly
+  delete from public.room_players
+  where room_code = p_room_code
+    and player_token <> p_player_token
+    and (is_online = false or last_seen_at < now() - interval '20 seconds');
 
   -- Check if returning player
   select * into v_player
@@ -211,6 +223,11 @@ create policy "Allow insert room players under limit"
 drop policy if exists "Allow update own player state" on public.room_players;
 create policy "Allow update own player state"
   on public.room_players for update
+  using (true);
+
+drop policy if exists "Allow delete room players" on public.room_players;
+create policy "Allow delete room players"
+  on public.room_players for delete
   using (true);
 
 drop policy if exists "Allow read room messages" on public.room_messages;

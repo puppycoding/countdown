@@ -126,6 +126,8 @@ export const App: React.FC = () => {
   const [draftCelebSubtitle, setDraftCelebSubtitle] = useState(
     'อีกหนึ่งปีที่เราได้อยู่ด้วยกัน ♥'
   );
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [draftDisplayName, setDraftDisplayName] = useState('');
 
   // Engine Refs
   const canvasContainerRef = useRef<HTMLDivElement | null>(null);
@@ -991,6 +993,24 @@ export const App: React.FC = () => {
     await mpRef.current?.updateCelebrationMessage(cleanTitle, cleanSub);
   };
 
+  const handleOpenEditName = () => {
+    if (!selfRef.current) return;
+    setDraftDisplayName(selfRef.current.displayName);
+    setIsEditingName(true);
+  };
+
+  const handleSaveDisplayName = async (newName: string) => {
+    const cleaned = newName.trim().slice(0, 24);
+    if (!cleaned || !selfRef.current) return;
+    const saved = await mpRef.current?.updateDisplayName(cleaned);
+    if (saved) {
+      updateAndSyncSelf((prev) => ({
+        ...prev,
+        displayName: saved,
+      }));
+    }
+  };
+
   const handleLeaveRoom = async () => {
     await mpRef.current?.leaveRoom(true);
     setRoomCode(null);
@@ -1064,6 +1084,7 @@ export const App: React.FC = () => {
                 );
               }}
               onOpenSettings={() => setShowSettings(true)}
+              onOpenEditName={handleOpenEditName}
             />
 
             <CountdownHUD
@@ -1350,6 +1371,52 @@ export const App: React.FC = () => {
         </div>
       )}
 
+      {/* Root-Level Edit Display Name Modal */}
+      {isEditingName && (
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          className="fixed inset-0 z-50 pointer-events-auto flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm"
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleSaveDisplayName(draftDisplayName);
+              setIsEditingName(false);
+            }}
+            className="w-full max-w-sm rounded-3xl bg-[#101e42] border border-sky-200/35 p-5 shadow-2xl animate-pop-in"
+          >
+            <h3 className="text-base font-bold text-amber-200 mb-3">
+              ✏️ {t(lang, 'editNameModalTitle')}
+            </h3>
+            <input
+              type="text"
+              maxLength={24}
+              value={draftDisplayName}
+              onChange={(e) => setDraftDisplayName(e.target.value)}
+              placeholder={t(lang, 'editNamePlaceholder')}
+              autoFocus
+              className="w-full rounded-2xl bg-slate-950/80 border border-sky-200/30 px-4 py-2.5 text-sm text-white select-text focus:outline-none focus:border-amber-300"
+            />
+            <div className="flex justify-end gap-2 mt-4">
+              <button
+                type="button"
+                onClick={() => setIsEditingName(false)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-sky-200 hover:bg-white/10 transition"
+              >
+                {t(lang, 'cancelBtn')}
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-amber-300 text-slate-950 hover:bg-amber-200 transition"
+              >
+                {t(lang, 'saveBtn')}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* Root-Level Edit New Year 2027 Celebration Card Modal */}
       {isEditingCelebration && (
         <div
@@ -1445,6 +1512,7 @@ export const App: React.FC = () => {
             setShowSupabaseSetup(true);
           }}
           inRoom={Boolean(roomCode && selfPlayer)}
+          onOpenEditName={handleOpenEditName}
           onOpenEditCelebration={handleOpenEditCelebration}
           onLeaveRoom={handleLeaveRoom}
           onClose={() => setShowSettings(false)}

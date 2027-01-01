@@ -233,4 +233,9 @@ export type RealtimeBroadcastPayload =
       fromToken: string;
       fromName: string;
       stage: MarshmallowStage;
+    }
+  | {
+      type: 'player_left_room';
+      playerToken: string;
+      displayName: string;
     };

@@ -118,12 +118,74 @@ export class MultiplayerManager {
     this.callbacks = callbacks;
     window.addEventListener('online', this.handleNetworkOnline);
     window.addEventListener('beforeunload', this.handleBeforeUnload);
+    window.addEventListener('pagehide', this.handleBeforeUnload);
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    window.addEventListener('pageshow', this.handlePageShow);
   }
 
   public destroy(): void {
     window.removeEventListener('online', this.handleNetworkOnline);
     window.removeEventListener('beforeunload', this.handleBeforeUnload);
+    window.removeEventListener('pagehide', this.handleBeforeUnload);
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    window.removeEventListener('pageshow', this.handlePageShow);
     void this.leaveRoom(false);
+  }
+
+  private handleVisibilityChange = (): void => {
+    if (document.visibilityState === 'visible') {
+      void this.resumeAfterScreenWake();
+    }
+  };
+
+  private handlePageShow = (e: PageTransitionEvent): void => {
+    if (e.persisted) {
+      void this.resumeAfterScreenWake();
+    }
+  };
+
+  /**
+   * When a user locks/turns off their phone screen and unlocks it later,
+   * keep them in the same room and seamlessly restore online status & Realtime channel.
+   */
+  private async resumeAfterScreenWake(): Promise<void> {
+    if (!this.roomCode || !this.selfPlayer) return;
+
+    if (this.transportMode === 'local-preview') {
+      this.selfPlayer.isOnline = true;
+      this.selfPlayer.lastSeenAt = Date.now();
+      this.localChannel?.postMessage({ type: 'presence_ping', player: this.selfPlayer });
+      return;
+    }
+
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    this.callbacks.onConnectionChange('reconnecting', 'supabase');
+
+    // Ensure our player row is back online (or re-inserted cleanly if cleaned up while screen was off >20s)
+    const rpcRes = await supabase.rpc('join_or_reconnect_room', {
+      p_room_code: this.roomCode,
+      p_player_token: this.selfPlayer.playerToken,
+      p_display_name: this.selfPlayer.displayName,
+      p_character_type: this.selfPlayer.character,
+      p_create_if_missing: true,
+    });
+
+    if (rpcRes.error) {
+      // Fallback direct update if RPC isn't present
+      await supabase
+        .from('room_players')
+        .update({
+          display_name: this.selfPlayer.displayName,
+          is_online: true,
+          last_seen_at: new Date().toISOString(),
+        })
+        .eq('room_code', this.roomCode)
+        .eq('player_token', this.selfPlayer.playerToken);
+    }
+
+    await this.reconnectSupabaseChannel();
   }
 
   private handleNetworkOnline = (): void => {
@@ -134,8 +196,37 @@ export class MultiplayerManager {
   };
 
   private handleBeforeUnload = (): void => {
-    if (this.transportMode === 'local-preview' && this.roomCode && this.selfPlayer) {
+    if (!this.roomCode || !this.selfPlayer) return;
+
+    if (this.transportMode === 'local-preview') {
       this.markLocalPlayerOffline();
+      return;
+    }
+
+    // Best-effort keepalive PATCH on tab swipe/close (iOS Safari, Android Chrome, Desktop)
+    const config = getSupabaseConfigInfo();
+    if (config.isConfigured) {
+      const url = `${config.url.replace(/\/$/, '')}/rest/v1/room_players?room_code=eq.${encodeURIComponent(
+        this.roomCode
+      )}&player_token=eq.${encodeURIComponent(this.selfPlayer.playerToken)}`;
+      try {
+        void fetch(url, {
+          method: 'PATCH',
+          keepalive: true,
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: config.anonKey,
+            Authorization: `Bearer ${config.anonKey}`,
+            Prefer: 'return=minimal',
+          },
+          body: JSON.stringify({
+            is_online: false,
+            last_seen_at: new Date().toISOString(),
+          }),
+        });
+      } catch {
+        // Fallback: partner Presence disconnect + 20s SQL stale cleanup will still free the slot
+      }
     }
   };
 
@@ -273,7 +364,22 @@ export class MultiplayerManager {
         throw new Error(existingPlayersRes.error.message);
       }
 
-      const existingPlayers = existingPlayersRes.data ?? [];
+      const nowMs = Date.now();
+      const rawPlayers = existingPlayersRes.data ?? [];
+      const staleIds = rawPlayers
+        .filter(
+          (p) =>
+            p.player_token !== params.playerToken &&
+            (!p.is_online ||
+              nowMs - new Date(p.last_seen_at || 0).getTime() > 20000)
+        )
+        .map((p) => p.id);
+
+      if (staleIds.length > 0) {
+        await supabase.from('room_players').delete().in('id', staleIds);
+      }
+
+      const existingPlayers = rawPlayers.filter((p) => !staleIds.includes(p.id));
       const meRow = existingPlayers.find((p) => p.player_token === params.playerToken);
 
       if (!meRow && existingPlayers.length >= 2) {
@@ -493,6 +599,7 @@ export class MultiplayerManager {
             }
           }
         } else if (this.partnerPlayer && this.partnerWasOnline) {
+          const leftPartnerToken = this.partnerPlayer.playerToken;
           this.partnerWasOnline = false;
           this.partnerPlayer = {
             ...this.partnerPlayer,
@@ -501,6 +608,15 @@ export class MultiplayerManager {
           };
           this.callbacks.onPartnerUpdate({ ...this.partnerPlayer });
           this.callbacks.onPartnerConnectionEvent('left', this.partnerPlayer.displayName);
+
+          // Immediately mark the disconnected partner offline in Postgres so they can rejoin from any tab/device right away
+          if (this.roomCode) {
+            void supabase
+              .from('room_players')
+              .update({ is_online: false, last_seen_at: new Date().toISOString() })
+              .eq('room_code', this.roomCode)
+              .eq('player_token', leftPartnerToken);
+          }
         }
       })
       .on('broadcast', { event: 'sync_event' }, ({ payload }) => {
@@ -616,20 +732,21 @@ export class MultiplayerManager {
     }
 
     const now = Date.now();
-    // Prune stale offline tokens only if room has stale abandoned tabs > 2 hours old,
-    // while strictly enforcing max 2 players in active room
+    // Prune any offline or stale (> 12s without heartbeat) players so rejoining never gets stuck on ROOM_FULL
+    for (const tok of Object.keys(room.players)) {
+      if (tok === params.playerToken) continue;
+      const p = room.players[tok];
+      if (!p || !p.isOnline || now - (p.lastSeenAt ?? 0) > 12000) {
+        delete room.players[tok];
+      }
+    }
+
     const existingTokens = Object.keys(room.players);
     const isReturning = Boolean(room.players[params.playerToken]);
 
     if (!isReturning && existingTokens.length >= 2) {
-      // Check if any existing token is actively online (seen within last 8 seconds) or registered
-      const activeCount = existingTokens.filter(
-        (tok) => now - (room!.players[tok]?.lastSeenAt ?? 0) < 1000 * 60 * 30
-      ).length;
-      if (activeCount >= 2) {
-        this.callbacks.onConnectionChange('error', 'local-preview', 'ROOM_FULL');
-        throw new Error('ROOM_FULL');
-      }
+      this.callbacks.onConnectionChange('error', 'local-preview', 'ROOM_FULL');
+      throw new Error('ROOM_FULL');
     }
 
     const existingSelf = room.players[params.playerToken];
@@ -885,6 +1002,15 @@ export class MultiplayerManager {
         this.callbacks.onMarshmallowToast(payload.fromName, payload.stage);
         break;
       }
+
+      case 'player_left_room': {
+        if (payload.playerToken === this.selfPlayer.playerToken) return;
+        this.partnerWasOnline = false;
+        this.partnerPlayer = null;
+        this.callbacks.onPartnerUpdate(null);
+        this.callbacks.onPartnerConnectionEvent('left', payload.displayName);
+        break;
+      }
     }
   }
 
@@ -1014,6 +1140,60 @@ export class MultiplayerManager {
         this.writeLocalRoomsMap(map);
       }
     }
+  }
+
+  public async updateDisplayName(newName: string): Promise<string | null> {
+    if (!this.roomCode || !this.selfPlayer) return null;
+    const cleaned = newName.trim().slice(0, 24);
+    if (!cleaned) return null;
+
+    this.selfPlayer = {
+      ...this.selfPlayer,
+      displayName: cleaned,
+      lastSeenAt: Date.now(),
+    };
+
+    saveTabSession({
+      roomCode: this.roomCode,
+      displayName: cleaned,
+      character: this.selfPlayer.character,
+    });
+
+    // Immediately broadcast updated player state so partner sees the new name right away
+    this.broadcastSelfStateImmediate();
+
+    if (this.transportMode === 'supabase') {
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        await supabase
+          .from('room_players')
+          .update({
+            display_name: cleaned,
+            is_online: true,
+            last_seen_at: new Date().toISOString(),
+          })
+          .eq('room_code', this.roomCode)
+          .eq('player_token', this.selfPlayer.playerToken);
+      }
+      if (this.supabaseChannel) {
+        await this.supabaseChannel.track({
+          playerToken: this.selfPlayer.playerToken,
+          displayName: cleaned,
+          character: this.selfPlayer.character,
+          onlineAt: new Date().toISOString(),
+        });
+      }
+    } else {
+      const map = this.readLocalRoomsMap();
+      const room = map[this.roomCode];
+      if (room && room.players[this.selfPlayer.playerToken]) {
+        room.players[this.selfPlayer.playerToken].displayName = cleaned;
+        this.writeLocalRoomsMap(map);
+      }
+      this.localChannel?.postMessage({ type: 'presence_ping', player: this.selfPlayer });
+    }
+
+    return cleaned;
   }
 
   public async updateWoodenSign(signText: string): Promise<void> {
@@ -1189,11 +1369,33 @@ export class MultiplayerManager {
       const supabase = getSupabaseClient();
       if (supabase) {
         if (this.roomCode && this.selfPlayer) {
-          await supabase
-            .from('room_players')
-            .update({ is_online: false, last_seen_at: new Date().toISOString() })
-            .eq('room_code', this.roomCode)
-            .eq('player_token', this.selfPlayer.playerToken);
+          if (clearSavedSession) {
+            // Notify partner immediately that we explicitly left the room
+            this.emitPayload({
+              type: 'player_left_room',
+              playerToken: this.selfPlayer.playerToken,
+              displayName: this.selfPlayer.displayName,
+            });
+            // Explicitly leaving the room: free the player slot immediately
+            const delRes = await supabase
+              .from('room_players')
+              .delete()
+              .eq('room_code', this.roomCode)
+              .eq('player_token', this.selfPlayer.playerToken);
+            if (delRes.error) {
+              await supabase
+                .from('room_players')
+                .update({ is_online: false, last_seen_at: new Date().toISOString() })
+                .eq('room_code', this.roomCode)
+                .eq('player_token', this.selfPlayer.playerToken);
+            }
+          } else {
+            await supabase
+              .from('room_players')
+              .update({ is_online: false, last_seen_at: new Date().toISOString() })
+              .eq('room_code', this.roomCode)
+              .eq('player_token', this.selfPlayer.playerToken);
+          }
         }
         await supabase.removeChannel(this.supabaseChannel);
       }
@@ -1201,7 +1403,22 @@ export class MultiplayerManager {
     }
 
     if (this.transportMode === 'local-preview') {
+      if (clearSavedSession && this.selfPlayer) {
+        this.emitPayload({
+          type: 'player_left_room',
+          playerToken: this.selfPlayer.playerToken,
+          displayName: this.selfPlayer.displayName,
+        });
+      }
       this.markLocalPlayerOffline();
+      if (clearSavedSession && this.roomCode && this.selfPlayer) {
+        const map = this.readLocalRoomsMap();
+        const room = map[this.roomCode];
+        if (room && room.players[this.selfPlayer.playerToken]) {
+          delete room.players[this.selfPlayer.playerToken];
+          this.writeLocalRoomsMap(map);
+        }
+      }
       if (this.localChannel) {
         this.localChannel.close();
         this.localChannel = null;

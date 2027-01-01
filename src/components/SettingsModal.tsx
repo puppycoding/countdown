@@ -29,6 +29,7 @@ interface SettingsModalProps {
   transportMode: TransportMode;
   onOpenSupabaseGuide: () => void;
   inRoom: boolean;
+  onOpenEditName: () => void;
   onOpenEditCelebration: () => void;
   onLeaveRoom: () => void;
   onClose: () => void;
@@ -45,6 +46,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   transportMode,
   onOpenSupabaseGuide,
   inRoom,
+  onOpenEditName,
   onOpenEditCelebration,
   onLeaveRoom,
   onClose,
@@ -160,19 +162,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
 
-          {/* Customize New Year 2027 Greeting Card (available anytime in room!) */}
+          {/* In-Room Quick Customization Buttons */}
           {inRoom && (
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onOpenEditCelebration();
-              }}
-              className="w-full py-2.5 px-3.5 rounded-2xl bg-pink-500/20 hover:bg-pink-500/30 border border-pink-300/35 text-pink-100 font-bold text-xs flex items-center justify-center gap-2 transition"
-            >
-              <Edit3 className="w-4 h-4 text-amber-300" />
-              <span>{t(lang, 'editCelebrationBtn')}</span>
-            </button>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenEditName();
+                }}
+                className="w-full py-2.5 px-3.5 rounded-2xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-300/35 text-sky-100 font-bold text-xs flex items-center justify-center gap-2 transition"
+              >
+                <Edit3 className="w-4 h-4 text-amber-300" />
+                <span>{t(lang, 'editNameBtn')}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenEditCelebration();
+                }}
+                className="w-full py-2.5 px-3.5 rounded-2xl bg-pink-500/20 hover:bg-pink-500/30 border border-pink-300/35 text-pink-100 font-bold text-xs flex items-center justify-center gap-2 transition"
+              >
+                <Edit3 className="w-4 h-4 text-amber-300" />
+                <span>{t(lang, 'editCelebrationBtn')}</span>
+              </button>
+            </div>
           )}
 
           {/* Supabase Backend Setup */}

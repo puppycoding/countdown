@@ -8,6 +8,7 @@ import {
   Wifi,
   WifiOff,
   Music,
+  Edit3,
 } from 'lucide-react';
 import {
   AudioSettings,
@@ -30,6 +31,7 @@ interface TopBarProps {
   onToggleMusic: () => void;
   onToggleSfx: () => void;
   onOpenSettings: () => void;
+  onOpenEditName: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -44,6 +46,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleMusic,
   onToggleSfx,
   onOpenSettings,
+  onOpenEditName,
 }) => {
   const [copied, setCopied] = useState(false);
 
@@ -100,15 +103,24 @@ export const TopBar: React.FC<TopBarProps> = ({
       {/* Center/Right: Both Players + Quick Controls */}
       <div className="pointer-events-auto flex items-center gap-2 ml-auto">
         {/* Couple Roster Pill */}
-        <div className="flex items-center gap-2 bg-[#0d1b3a]/80 backdrop-blur-md border border-sky-200/20 rounded-full px-3 py-1.5 shadow-lg text-xs">
-          {/* Self */}
-          <div className="flex items-center gap-1.5">
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          className="flex items-center gap-2 bg-[#0d1b3a]/80 backdrop-blur-md border border-sky-200/20 rounded-full px-3 py-1.5 shadow-lg text-xs"
+        >
+          {/* Self (clickable to rename!) */}
+          <button
+            type="button"
+            onClick={onOpenEditName}
+            title={t(lang, 'editNameTooltip')}
+            className="group flex items-center gap-1.5 hover:bg-white/10 rounded-full px-1.5 py-0.5 -mx-1.5 -my-0.5 transition"
+          >
             <span>{selfPlayer.character === 'bunny' ? '🐰' : '🐱'}</span>
-            <span className="font-bold text-white max-w-[82px] sm:max-w-[120px] truncate">
+            <span className="font-bold text-white group-hover:text-amber-200 max-w-[82px] sm:max-w-[120px] truncate transition">
               {selfPlayer.displayName}
             </span>
+            <Edit3 className="w-3 h-3 text-sky-300/70 group-hover:text-amber-200 transition" />
             <span className="w-2 h-2 rounded-full bg-emerald-400" />
-          </div>
+          </button>
 
           <span className="text-pink-300 text-xs">♥</span>
 
